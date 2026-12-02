@@ -111,6 +111,8 @@ uv run arena run zero-shot --regime a --split smoke
 They use a CUDA GPU when one is present (`tsfm.device=cpu` forces the CPU).
 For a free GPU, [notebooks/colab_zero_shot.ipynb](notebooks/colab_zero_shot.ipynb)
 runs the same command on Colab with the score parts kept on Google Drive.
+Add `--export` to zip the scores of a run, named by its regime, split, runs and
+time, into `results/exports/` for download.
 
 ## Licence and attribution
 

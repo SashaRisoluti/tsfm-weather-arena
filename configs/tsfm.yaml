@@ -56,4 +56,6 @@ smoke:
 
 # Per-day score parts (not committed) and the summaries built from them.
 parts_dir: results/parts
+# One zip per exported run (see `arena run zero-shot --export`).
+exports_dir: results/exports
 summary: "results/summary/zero_shot_{regime}_{label}.csv"

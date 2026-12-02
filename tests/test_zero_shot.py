@@ -1,3 +1,5 @@
+import json
+import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from arena.data.sampling import split_of
 from arena.eval.quantiles import LEVELS
 from arena.eval.zero_shot import (
     claim,
+    export_run,
     issue_times,
     model_parts,
     run_zero_shot,
@@ -217,3 +220,41 @@ def test_a_part_cut_off_while_writing_leaves_no_file(tmp_path, monkeypatch) -> N
 def test_unknown_run_names_are_refused() -> None:
     with pytest.raises(ValueError, match="timesfm_3"):
         run_zero_shot(CFG, "a", "smoke", ["timesfm_3"])
+
+
+def export_config(tmp_path):  # type: ignore[no-untyped-def]
+    cfg, folder = summary_config(tmp_path)
+    cfg.tsfm.exports_dir = (tmp_path / "exports").as_posix()
+    write_parts(folder, "climatology", DAYS)
+    write_parts(folder, "persistence", DAYS)
+    write_parts(folder, "unrelated", DAYS)
+    claim(folder / "persistence", {"model": "persistence"})
+    summarise_runs(cfg, "a", "smoke", ["climatology", "persistence"], DAYS)
+    return cfg
+
+
+def test_each_export_is_a_zip_in_a_folder_of_its_own(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    cfg = export_config(tmp_path)
+    first = export_run(cfg, "a", "smoke", None, datetime(2026, 12, 2, 18, 30, 5))
+    second = export_run(cfg, "a", "smoke", None, datetime(2026, 12, 2, 18, 41, 9))
+    assert first.name == "a_smoke_all_20261202T183005.zip" and first != second
+    with zipfile.ZipFile(first) as archive:
+        names = set(archive.namelist())
+        run = json.loads(archive.read("a_smoke_all_20261202T183005/run.json"))
+    root = "a_smoke_all_20261202T183005/"
+    assert root + "parts/climatology/20250715.csv" in names
+    assert root + "parts/persistence/settings.json" in names
+    assert root + "a_smoke.csv" in names
+    assert not any("unrelated" in n for n in names)  # not a configured model
+    assert run["regime"] == "a" and run["split"] == "smoke" and run["runs"] == []
+    assert second.exists()  # the first export is not overwritten
+
+
+def test_export_names_the_runs_and_refuses_unknown_ones(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    cfg = export_config(tmp_path)
+    zipped = export_run(
+        cfg, "a", "smoke", ["timesfm3", "timestral_5m"], datetime(2026, 12, 2, 9, 0, 0)
+    )
+    assert zipped.name == "a_smoke_timesfm3+timestral_5m_20261202T090000.zip"
+    with pytest.raises(ValueError, match="timesfm_3"):
+        export_run(cfg, "a", "smoke", ["timesfm_3"])

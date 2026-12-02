@@ -8,6 +8,7 @@ again and skips the days already done; the summary is built from all parts.
 import hashlib
 import json
 import logging
+import shutil
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -34,6 +35,7 @@ from arena.physics.base import covariates
 
 Covariates = Callable[[datetime], xr.DataArray]
 log = logging.getLogger(__name__)
+_BASELINES = ("persistence", "climatology", "extrapolation")
 _STEP = {"a": timedelta(minutes=15), "b": timedelta(hours=6)}
 
 
@@ -186,9 +188,7 @@ def run_zero_shot(
     from arena.models.tsfm.base import TsfmForecaster
 
     settings = cfg.tsfm[f"regime_{regime}"]
-    unknown = set(runs or []) - {str(r.name) for r in settings.runs}
-    if unknown:
-        raise ValueError(f"unknown runs for regime {regime}: {sorted(unknown)}")
+    _check_runs(settings, regime, runs)
     issues = issue_times(cfg, regime, split)
     if not issues:
         raise ValueError(f"no {split} issue times for regime {regime}")
@@ -266,6 +266,52 @@ def run_zero_shot(
     names = [*models, *(str(r.name) for r in settings.runs)]
     days = sorted({i.date() for i in issues})
     return summarise_runs(cfg, regime, split, names, days)
+
+
+def _check_runs(settings: Any, regime: str, runs: Sequence[str] | None) -> None:
+    unknown = set(runs or []) - {str(r.name) for r in settings.runs}
+    if unknown:
+        raise ValueError(f"unknown runs for regime {regime}: {sorted(unknown)}")
+
+
+def export_run(
+    cfg: DictConfig,
+    regime: str,
+    split: str,
+    runs: Sequence[str] | None = None,
+    now: datetime | None = None,
+) -> Path:
+    """Copy the scores of a run into a folder named by its settings and the
+    time, zip it, and return the zip. Earlier exports are never overwritten.
+
+    The folder holds the parts of the baselines and of the chosen runs (all
+    configured runs when ``runs`` is empty), their ``settings.json``, the
+    summary and a ``run.json``.
+    """
+    _check_runs(cfg.tsfm[f"regime_{regime}"], regime, runs)
+    chosen = list(runs or [])
+    label = "+".join(chosen) if chosen else "all"
+    stamp = (now or datetime.now()).strftime("%Y%m%dT%H%M%S")
+    name = f"{regime}_{split}_{label}_{stamp}"
+    configured = {str(r.name) for r in cfg.tsfm[f"regime_{regime}"].runs}
+    wanted = {*_BASELINES, *(chosen or configured)}
+    source = project_path(str(cfg.tsfm.parts_dir)) / regime / split
+    target = project_path(str(cfg.tsfm.exports_dir)) / name
+    for folder in sorted(source.iterdir()):
+        if folder.name in wanted:
+            shutil.copytree(folder, target / "parts" / folder.name)
+    summary = project_path(str(cfg.tsfm.summary).format(regime=regime, label=split))
+    shutil.copy(summary, target / summary.name)
+    (target / "run.json").write_text(
+        json.dumps(
+            {"regime": regime, "split": split, "runs": chosen, "created": stamp},
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
+    archive = shutil.make_archive(str(target), "zip", target.parent, name)
+    shutil.rmtree(target)
+    return Path(archive)
 
 
 def _run_settings(cfg: DictConfig, regime: str, name: str, run: Any) -> dict[str, Any]:

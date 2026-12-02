@@ -106,18 +106,26 @@ def zero_shot(
     runs: Annotated[
         str | None, typer.Option(help="Comma-separated run names; all by default.")
     ] = None,
+    export: Annotated[
+        bool,
+        typer.Option(help="Also zip the scores of this run into its own archive."),
+    ] = False,
     override: Overrides = None,
 ) -> None:
     """Score the baselines and the foundation models without training.
 
     Resumable: days already scored are skipped.
     """
-    from arena.eval.zero_shot import run_zero_shot
+    from arena.eval.zero_shot import export_run, run_zero_shot
 
     if regime not in ("a", "b"):
         raise typer.BadParameter("regime must be a or b")
-    chosen = runs.split(",") if runs else None
-    _report([run_zero_shot(load_config(override or []), regime, split, chosen)])
+    chosen = [r.strip() for r in runs.split(",")] if runs else None
+    cfg = load_config(override or [])
+    paths = [run_zero_shot(cfg, regime, split, chosen)]
+    if export:
+        paths.append(export_run(cfg, regime, split, chosen))
+    _report(paths)
 
 
 @archive_app.command("backfill")
