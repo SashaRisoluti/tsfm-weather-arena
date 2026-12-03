@@ -44,7 +44,7 @@ files = ["src"]
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["fsspec.*", "eccodes.*", "pandas.*", "timesfm3.*"]
+module = ["fsspec.*", "eccodes.*", "pandas.*", "timesfm3.*", "pysteps.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -65,6 +65,12 @@ dev = [
 tsfm = [
     "timesfm[torch]>=3.0.2",
     "torch>=2.15.0",
+]
+# pySTEPS is published only as source with C extensions built with OpenMP, so
+# it is installed on Linux (Kaggle, Colab, CI) only.
+nowcast = [
+    "opencv-python-headless>=5.1.0.95 ; sys_platform == 'linux'",
+    "pysteps>=1.21.6 ; sys_platform == 'linux'",
 ]
 
 [tool.uv.sources]

@@ -227,6 +227,7 @@ def export_config(tmp_path):  # type: ignore[no-untyped-def]
     cfg.tsfm.exports_dir = (tmp_path / "exports").as_posix()
     write_parts(folder, "climatology", DAYS)
     write_parts(folder, "persistence", DAYS)
+    write_parts(folder, "pysteps", DAYS)
     write_parts(folder, "unrelated", DAYS)
     claim(folder / "persistence", {"model": "persistence"})
     summarise_runs(cfg, "a", "smoke", ["climatology", "persistence"], DAYS)
@@ -244,6 +245,7 @@ def test_each_export_is_a_zip_in_a_folder_of_its_own(tmp_path) -> None:  # type:
     root = "a_smoke_all_20261202T183005/"
     assert root + "parts/climatology/20250715.csv" in names
     assert root + "parts/persistence/settings.json" in names
+    assert root + "parts/pysteps/20250715.csv" in names
     assert root + "a_smoke.csv" in names
     assert not any("unrelated" in n for n in names)  # not a configured model
     assert run["regime"] == "a" and run["split"] == "smoke" and run["runs"] == []

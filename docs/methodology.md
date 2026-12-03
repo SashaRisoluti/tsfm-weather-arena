@@ -274,11 +274,16 @@ do). Drawing from block interiors would leave too few coast cells.
 | Persistence | the last visible value, for every lead |
 | Climatology | quantiles of the values at the same cell, calendar month and UTC hour of the valid time, fitted on 2016–2024 |
 | Extrapolation | the last frame shifted along one motion vector: the shift, no faster than 120 km/h, that maximises the cross-correlation of the frames one hour apart; no growth or decay |
+| pySTEPS (15-minute regime) | the STEPS ensemble nowcast of pySTEPS: Lucas-Kanade motion from the last three frames, scale-dependent decay and stochastic noise in decibels of the rate, 24 members, fixed seed; cells fed from outside the region keep their last value |
 | AIFS ensemble | quantiles of the 51 members of the newest usable run, remapped conservatively to the target grid |
 
 The extrapolation baseline is simpler than a full optical-flow nowcast (one
-motion vector, whole-cell shifts), because the standard package for it builds
-only from source. It sets a floor, not the state of the art.
+motion vector, whole-cell shifts) and sets a floor. pySTEPS is the
+state-of-the-art radar nowcast; it is published only as source with C
+extensions, so it is installed on Linux only (`uv sync --group nowcast`, as
+on Kaggle, Colab and CI) and scored by `arena run zero-shot --regime a`, not
+by `arena eval smoke`. Its STEPS members spread their motion, so the
+ensemble median moves more slowly than the motion field.
 
 A smoke run on three validation days (15–17 July 2025, hourly issues,
 200 pixels, 14,400 samples per lead) checks the whole chain:

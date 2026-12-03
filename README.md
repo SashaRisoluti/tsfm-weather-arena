@@ -34,7 +34,8 @@ covariate providers for satellite, solar and forecast features, examined in
 [notebooks/02_alignment_and_physical_covariates.ipynb](notebooks/02_alignment_and_physical_covariates.ipynb).
 The evaluation framework puts every model on the same 19 quantile levels and
 scores it on a fixed set of held-out pixels. Baselines are persistence,
-climatology and an extrapolation nowcast; stored AIFS ensemble forecasts can
+climatology, an extrapolation nowcast and, in the 15-minute regime, the
+pySTEPS ensemble nowcast; stored AIFS ensemble forecasts can
 be served as a reference model. `arena eval smoke` runs a quick check of the
 baselines.
 Two time-series foundation models, TimesFM 3 and Timestral, are scored
@@ -83,6 +84,11 @@ is kept. Measured on connections between about 2 and 15 MB/s:
 
 A full back-fill moves about 1 TB and takes most of a day.
 
+To keep these transfers off your own computer,
+[notebooks/kaggle_data.ipynb](notebooks/kaggle_data.ipynb) runs the same
+commands on a Kaggle machine (no GPU) and returns only the new cache files as
+a zip.
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/).
@@ -103,14 +109,20 @@ The foundation models are an optional dependency group, and Timestral runs in
 its own environment:
 
 ```bash
-uv sync --group tsfm
+uv sync --group tsfm --group nowcast
 uv sync --project external/timestral
 uv run arena run zero-shot --regime a --split smoke
 ```
 
+The `nowcast` group holds pySTEPS, a baseline of the 15-minute regime. It
+builds from source with a C compiler and is installed on Linux only; on other
+systems the group is empty and regime A runs stop at the pySTEPS baseline.
+
 They use a CUDA GPU when one is present (`tsfm.device=cpu` forces the CPU).
 For a free GPU, [notebooks/colab_zero_shot.ipynb](notebooks/colab_zero_shot.ipynb)
-runs the same command on Colab with the score parts kept on Google Drive.
+runs the same command on Colab with the score parts kept on Google Drive, and
+[notebooks/kaggle_zero_shot.ipynb](notebooks/kaggle_zero_shot.ipynb) on
+Kaggle's GPUs.
 Add `--export` to zip the scores of a run, named by its regime, split, runs and
 time, into `results/exports/` for download.
 

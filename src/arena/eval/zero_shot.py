@@ -30,12 +30,13 @@ from arena.models.base import Forecaster
 from arena.models.baselines.climatology import Climatology
 from arena.models.baselines.extrapolation import Extrapolation
 from arena.models.baselines.persistence import Persistence
+from arena.models.baselines.steps_nowcast import StepsNowcast
 from arena.paths import project_path
 from arena.physics.base import covariates
 
 Covariates = Callable[[datetime], xr.DataArray]
 log = logging.getLogger(__name__)
-_BASELINES = ("persistence", "climatology", "extrapolation")
+_BASELINES = ("persistence", "climatology", "extrapolation", "pysteps")
 _STEP = {"a": timedelta(minutes=15), "b": timedelta(hours=6)}
 
 
@@ -225,6 +226,7 @@ def run_zero_shot(
     models: dict[str, Any] = {"persistence": Persistence(), "climatology": climatology}
     if regime == "a":
         models["extrapolation"] = Extrapolation()
+        models["pysteps"] = StepsNowcast()
     chosen = [r for r in settings.runs if runs is None or r.name in runs]
     needs_covariates = any(r.get("covariates", False) for r in chosen)
     covariates_for = (
