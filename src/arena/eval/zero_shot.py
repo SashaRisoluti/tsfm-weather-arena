@@ -205,7 +205,7 @@ def run_zero_shot(
         "context_steps": context_steps,
         "leads_minutes": [lead // timedelta(minutes=1) for lead in leads],
         "thresholds": thresholds,
-        "pixels": hashlib.sha256(project_path(pixel_file).read_bytes()).hexdigest(),
+        "pixels": pixel_fingerprint(project_path(pixel_file)),
         "issue_hours": sorted({i.hour for i in issues}),
         "train": list(cfg.data.splits.tsfm.train),
     }
@@ -326,6 +326,13 @@ def _run_settings(cfg: DictConfig, regime: str, name: str, run: Any) -> dict[str
         settings["satellite_lag_minutes"] = int(regime_a.satellite_lag_minutes)
         settings["covariates"] = list(regime_a.covariates)
     return settings
+
+
+def pixel_fingerprint(path: Path) -> str:
+    """Hash of the pixel file that does not depend on its line endings: git
+    checkouts on Windows use CRLF, Linux checkouts LF."""
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def claim(folder: Path, settings: dict[str, Any]) -> None:

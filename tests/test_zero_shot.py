@@ -258,3 +258,12 @@ def test_export_names_the_runs_and_refuses_unknown_ones(tmp_path) -> None:  # ty
     assert zipped.name == "a_smoke_timesfm3+timestral_5m_20261202T090000.zip"
     with pytest.raises(ValueError, match="timesfm_3"):
         export_run(cfg, "a", "smoke", ["timesfm_3"])
+
+
+def test_pixel_fingerprint_ignores_line_endings(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from arena.eval.zero_shot import pixel_fingerprint
+
+    lf, crlf = tmp_path / "lf.csv", tmp_path / "crlf.csv"
+    lf.write_bytes(b"latitude,longitude\n45.0,7.0\n")
+    crlf.write_bytes(b"latitude,longitude\r\n45.0,7.0\r\n")
+    assert pixel_fingerprint(lf) == pixel_fingerprint(crlf)
